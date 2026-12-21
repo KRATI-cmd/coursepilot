@@ -158,9 +158,9 @@ function drill(pane, c, d, focusI) {
   pane.innerHTML = d.concepts.map((k, i) => {
     const ok = S.understood[uk(d, i)];
     return `<div class="card concept ${ok ? "ok" : ""}" data-i="${i}" data-lv="0"><div class="chead"><span class="big">${k.icon}</span><h3>${esc(k.t)}</h3>${ok ? '<span class="pill ok">understood</span>' : ""}<button class="star" title="Bookmark">${isBm(uk(d, i)) ? "★" : "☆"}</button></div>
-      <div class="layers"></div><div class="row"><button class="btn sm deeper">Go deeper ↓</button><button class="btn sm ghost got">${ok ? "Mark as not yet" : "Got it ✓"}</button><button class="btn sm ghost notebtn">📝 Note${(S.cnotes[uk(d, i)] || "").trim() ? " •" : ""}</button><button class="btn sm ghost doubt">❓ I have a doubt</button></div>
+      <div class="layers"></div><div class="row"><button class="btn sm deeper">Go deeper ↓</button><button class="btn sm ghost got">${ok ? "Mark as not yet" : "Got it ✓"}</button><button class="btn sm ghost notebtn">📝 Note${(S.cnotes[uk(d, i)] || "").trim() ? " •" : ""}</button><button class="btn sm ghost doubt">❓ I have a doubt</button>${gLink(gConcept(c, k.t))}</div>
       <div class="notebox" ${(S.cnotes[uk(d, i)] || "").trim() ? "" : "hidden"}><textarea rows="3" placeholder="Your note on this concept (autosaves)…">${esc(S.cnotes[uk(d, i)] || "")}</textarea></div>
-      <div class="doubtbox" hidden><textarea rows="2" placeholder="What is unclear?"></textarea><button class="btn sm savedoubt">Save to doubts</button></div></div>`;
+      <div class="doubtbox" hidden><textarea rows="2" placeholder="What is unclear?"></textarea><button class="btn sm savedoubt">Save to doubts</button><button class="btn sm askdoubt">🤖 Ask tutor now</button></div><div class="chatslot" hidden></div></div>`;
   }).join("");
   pane.querySelectorAll(".concept").forEach(card => {
     const i = +card.dataset.i, k = d.concepts[i], layers = $(".layers", card), deeper = $(".deeper", card);
@@ -178,8 +178,11 @@ function drill(pane, c, d, focusI) {
     $(".notebox textarea", card).oninput = e => { S.cnotes[uk(d, i)] = e.target.value; save(); };
     $(".doubt", card).onclick = () => { const b = $(".doubtbox", card); b.hidden = !b.hidden; if (!b.hidden) $("textarea", b).focus(); };
     $(".savedoubt", card).onclick = () => { const t = $(".doubtbox textarea", card).value.trim(); if (!t) return;
-      addDoubt(t, `${c.title} · Day ${d.n} · ${k.t}`); $(".doubtbox textarea", card).value = ""; $(".doubtbox", card).hidden = true; toast("Saved to doubts"); };
+      addDoubt(t, `${c.title} · Day ${d.n} · ${k.t}`, false, uk(d, i)); $(".doubtbox textarea", card).value = ""; $(".doubtbox", card).hidden = true; toast("Saved to doubts"); };
+    $(".askdoubt", card).onclick = () => { const t = $(".doubtbox textarea", card).value.trim(); if (!t) { toast("Type your doubt first"); return; }
+      const dd = addDoubt(t, `${c.title} · Day ${d.n} · ${k.t}`, false, uk(d, i)); $(".doubtbox textarea", card).value = ""; openChat($(".chatslot", card), dd); };
   });
+  pane.insertAdjacentHTML("beforeend", refsCard(c, d));
   if (focusI != null && pane.querySelectorAll(".concept")[+focusI]) {
     const card = pane.querySelectorAll(".concept")[+focusI]; card.classList.add("pulse"); card.scrollIntoView({ block: "center" });
   }
@@ -216,28 +219,32 @@ function startQuiz(pane, c, d) {
 }
 
 /* ---------------- doubts ---------------- */
-function addDoubt(text, ctx, fromQuiz = false) {
+function addDoubt(text, ctx, fromQuiz = false, ref = "") {
   if (fromQuiz && S.doubts.some(x => x.text === text && !x.resolved)) return;
-  S.doubts.unshift({ id: Date.now() + Math.random(), text, ctx, note: "", resolved: false, created: today() }); save();
+  const d = { id: Date.now() + Math.random(), text, ctx, ref, note: "", resolved: false, created: today(), chat: [] };
+  S.doubts.unshift(d); save(); return d;
 }
 function viewDoubts(m, filter = "open") {
   const list = S.doubts.filter(d => filter === "all" || (filter === "open" ? !d.resolved : d.resolved));
   m.innerHTML = `<h1>Doubts to resolve</h1>
-  <div class="card"><div class="row"><input id="nd" placeholder="Add a doubt (any topic)…" style="flex:1"><button class="btn" id="add">Add</button></div></div>
+  <div class="card"><div class="row"><input id="nd" placeholder="Add a doubt (any topic)…" style="flex:1"><button class="btn" id="add">Add</button><button class="btn" id="addask">🤖 Add & ask tutor</button></div></div>
   <div class="tabs"><a class="${filter === "open" ? "on" : ""}" data-f="open">Open (${S.doubts.filter(d => !d.resolved).length})</a><a class="${filter === "resolved" ? "on" : ""}" data-f="resolved">Resolved (${S.doubts.filter(d => d.resolved).length})</a><a class="${filter === "all" ? "on" : ""}" data-f="all">All</a></div>
   ${list.length ? list.map(d => `<div class="card doubt-item ${d.resolved ? "done" : ""}" data-id="${d.id}"><small class="muted">${esc(d.ctx || "General")} · ${d.created}</small><p>${esc(d.text)}</p>
       <textarea rows="2" placeholder="Write the answer in your own words once you understand it…">${esc(d.note)}</textarea>
-      <div class="row"><button class="btn sm res">${d.resolved ? "Reopen" : "Mark resolved ✓"}</button><button class="btn sm ghost cp">Copy as AI prompt</button><button class="btn sm ghost del">Delete</button></div></div>`).join("")
+      <div class="row"><button class="btn sm res">${d.resolved ? "Reopen" : "Mark resolved ✓"}</button><button class="btn sm ask">🤖 Ask tutor${(d.chat || []).length ? " (" + Math.ceil(d.chat.length / 2) + ")" : ""}</button>${gLink((d.ctx && d.ctx !== "General" ? d.ctx.split(" · ").filter((x,i)=>i!==1).join(" ") + " " : "") + d.text.replace(/^Quiz: /,"").slice(0,120), "🔎 Google it")}<button class="btn sm ghost cp">Copy as AI prompt</button><button class="btn sm ghost del">Delete</button></div><div class="chatslot" hidden></div></div>`).join("")
     : '<div class="card muted">Nothing here. Doubts you save from concept cards and wrong quiz answers show up here.</div>'}`;
   m.querySelectorAll(".tabs a").forEach(a => a.onclick = () => viewDoubts(m, a.dataset.f));
-  $("#add").onclick = () => { const t = $("#nd").value.trim(); if (t) { addDoubt(t, "General"); viewDoubts(m, filter); } };
+  $("#add").onclick = () => { const t = $("#nd").value.trim(); if (t) { addDoubt(t, "General"); viewDoubts(m, filter === "resolved" ? "open" : filter); } };
+  $("#addask").onclick = () => { const t = $("#nd").value.trim(); if (!t) return; const nd = addDoubt(t, "General"); window.__autoChat = String(nd.id); viewDoubts(m, filter === "resolved" ? "open" : filter); };
   m.querySelectorAll(".doubt-item").forEach(el => {
     const d = S.doubts.find(x => String(x.id) === el.dataset.id);
     $("textarea", el).onchange = e => { d.note = e.target.value; save(); };
     $(".res", el).onclick = () => { d.note = $("textarea", el).value; d.resolved = !d.resolved; touch(); viewDoubts(m, filter); };
     $(".del", el).onclick = () => { S.doubts = S.doubts.filter(x => x !== d); save(); viewDoubts(m, filter); };
+    $(".ask", el).onclick = () => { const slot = $(".chatslot", el); if (!slot.hidden && slot.innerHTML) { slot.hidden = true; return; } openChat(slot, d, why => { if (why === "resolved") viewDoubts(m, filter); }); };
     $(".cp", el).onclick = () => { navigator.clipboard.writeText(`I'm studying for interviews. Context: ${d.ctx}.\nMy doubt: ${d.text}\nPlease explain with a real-life analogy, a tiny example, and the key tradeoffs. Then ask me one check question.`); toast("Prompt copied. Paste it into Claude."); };
   });
+  if (window.__autoChat) { const el = m.querySelector(`.doubt-item[data-id="${window.__autoChat}"]`); window.__autoChat = null; if (el) { $(".ask", el).click(); el.scrollIntoView({ block: "center" }); } }
 }
 
 /* ---------------- misc ---------------- */
