@@ -81,19 +81,20 @@ function viewCards(m, cid, dayArg) {
     }
     function flip() {
       flipped = true; const x = q[idx], b = boxOf(x.key);
-      const fc = $("#fc"); fc.innerHTML = `<div class="fc-face back flipin">${faceBack(x)}</div>`;
+      const fc = $("#fc"); if (fc.firstElementChild) fc.firstElementChild.classList.add("flipout");
+      setTimeout(() => { if (q[idx] === x && $("#fc")) $("#fc").innerHTML = `<div class="fc-face back flipin">${faceBack(x)}</div>`; }, 160);
       $("#act").innerHTML = `<button class="btn rate again" data-r="again">Again<small>${ivLabel(b, "again")} (1)</small></button><button class="btn rate good" data-r="good">Good<small>${ivLabel(b, "good")} (2)</small></button><button class="btn rate easy" data-r="easy">Easy<small>${ivLabel(b, "easy")} (3)</small></button>`;
       m.querySelectorAll(".rate").forEach(b2 => b2.onclick = () => rate(b2.dataset.r));
     }
     function rate(r) {
       const x = q[idx], b = boxOf(x.key), nb = nextBox(b, r);
-      cardStore()[x.key] = { box: nb, due: r === "again" ? today() : addDays(BOX_DAYS[nb]) }; touch();
+      cardStore()[x.key] = { box: nb, due: r === "again" ? today() : addDays(BOX_DAYS[nb]) }; bump(); touch(); updateBadge();
       if (r === "again") { again++; missed.add(x); const at = Math.min(idx + 4, q.length); q.splice(at, 0, x); }
       else done.add(x.key);
       idx++; show();
     }
     function finish() {
-      document.onkeydown = null;
+      document.onkeydown = null; if (done.size) confetti(90);
       const st = stat();
       m.innerHTML = `<div class="card result"><div class="score good">🎉</div><h2>Session complete</h2>
         <p class="muted">${done.size} card${done.size === 1 ? "" : "s"} reviewed · ${again} “Again” press${again === 1 ? "" : "es"} · ${st.due} still due today</p>

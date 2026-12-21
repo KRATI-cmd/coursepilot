@@ -21,92 +21,128 @@ function mountAnim(host, key) {
   if (def.custom) { def.custom(host); return; }
 
   const names = Object.keys(def.scripts);
-  let current = names[0];
-  let speed = 1;
+  let current = names[0], speed = 1, paused = false, autoPause = false, finished = false, texts = [], stepNo = 0;
+  let waiters = []; const active = new Set();
 
   host.innerHTML = `
-    <div class="anim-bar">
-      <div class="seg" id="seg"></div>
-      <div class="anim-ctrl">
-        <label class="muted">Speed <input id="spd" type="range" min="0.5" max="2" step="0.25" value="1"></label>
-        <button class="btn sm" id="replay">▶ Replay</button>
-      </div>
-    </div>
+    <div class="anim-bar"><div class="seg" id="seg"></div>
+      <div class="speedseg" id="spd">${[0.5, 1, 2].map(v => `<button data-v="${v}" class="${v === 1 ? "on" : ""}">${v}×</button>`).join("")}</div></div>
     <div class="stage" id="stage"></div>
-    <div class="caption" id="cap">Press play.</div>
+    <div class="caption" id="cap"><span id="capt">Loading…</span></div>
+    <div class="transport">
+      <button class="tbtn" id="restart" title="Restart">⏮</button>
+      <button class="tbtn main" id="play" title="Play / pause">⏸</button>
+      <button class="tbtn" id="next" title="Play the next step">Step ⏭</button>
+      <input type="range" id="scrub" min="1" max="1" value="1" title="Jump to a step"><span class="muted small" id="stepn"></span>
+    </div>
     <ol class="steps" id="steps"></ol>`;
-  const seg = host.querySelector("#seg"), stage = host.querySelector("#stage"),
-        cap = host.querySelector("#cap"), steps = host.querySelector("#steps");
-
+  const $$ = s => host.querySelector(s);
+  const seg = $$("#seg"), stage = $$("#stage"), capt = $$("#capt"), stepsEl = $$("#steps"), playBtn = $$("#play"), scrub = $$("#scrub"), stepn = $$("#stepn");
   seg.innerHTML = names.map(n => `<button data-n="${n}" class="${n === current ? "on" : ""}">${n}</button>`).join("");
   if (names.length < 2) seg.style.display = "none";
-  host.querySelector("#spd").oninput = e => speed = +e.target.value;
+
+  function center(el) { const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: r.left - sr.left + r.width / 2, y: r.top - sr.top + r.height / 2 }; }
 
   function build() {
     stage.innerHTML = '<svg class="edges"></svg>';
-    const svg = stage.querySelector("svg");
-    const nodes = {};
-    def.nodes.forEach(n => {
+    const svg = stage.querySelector("svg"), nodes = {};
+    def.nodes.forEach((n, i) => {
       const d = document.createElement("div");
-      d.className = "node";
-      d.style.left = n.x + "%"; d.style.top = n.y + "%";
+      d.className = "node"; d.style.left = n.x + "%"; d.style.top = n.y + "%"; d.style.animationDelay = (i * 70) + "ms";
       d.innerHTML = `<span class="ni">${n.e || "•"}</span><b>${n.l}</b><small class="sub"></small><i class="badge"></i>`;
-      stage.appendChild(d);
-      nodes[n.id] = d;
+      stage.appendChild(d); nodes[n.id] = d;
     });
     requestAnimationFrame(() => {
-      const sr = stage.getBoundingClientRect();
-      svg.setAttribute("viewBox", `0 0 ${sr.width} ${sr.height}`);
+      const sr = stage.getBoundingClientRect(); svg.setAttribute("viewBox", `0 0 ${sr.width} ${sr.height}`);
       (def.edges || []).forEach(([a, b]) => {
         const p = center(nodes[a]), q = center(nodes[b]);
-        svg.insertAdjacentHTML("beforeend", `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`);
+        svg.insertAdjacentHTML("beforeend", `<line data-k="${a}>${b}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`);
       });
     });
     return nodes;
   }
-  function center(el) {
-    const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return { x: r.left - sr.left + r.width / 2, y: r.top - sr.top + r.height / 2 };
+
+  /* dry run: collect the caption of every step so we can show an outline, the scrubber and jump-to-step */
+  async function outline(name) {
+    const out = [], noop = () => {};
+    const api = { wait: async () => {}, say: t => out.push(t), sub: noop, badge: noop, flash: noop, mark: noop, send: async () => {}, sendMany: async () => {} };
+    try { await def.scripts[name](api); } catch (e) { /* ignore */ }
+    return out;
   }
 
-  async function run() {
+  const gate = async () => { while (paused) await new Promise(r => waiters.push(r)); };
+  const setPlayUI = () => { playBtn.textContent = finished ? "↻" : paused ? "▶" : "⏸"; playBtn.title = finished ? "Replay" : paused ? "Play" : "Pause"; };
+  function pause() { paused = true; active.forEach(a => { try { a.pause(); } catch (e) {} }); setPlayUI(); }
+  function resume() { paused = false; active.forEach(a => { try { a.play(); } catch (e) {} }); const w = waiters; waiters = []; w.forEach(r => r()); setPlayUI(); }
+  function setStep(c) {
+    stepNo = c; scrub.value = Math.max(1, c); stepn.textContent = c ? `${c}/${texts.length}` : "";
+    stepsEl.querySelectorAll("li").forEach((li, i) => { li.classList.toggle("on", i === c - 1); li.classList.toggle("done", i < c - 1); });
+    const on = stepsEl.querySelector("li.on"); if (on) stepsEl.scrollTop = Math.max(0, on.offsetTop - stepsEl.offsetTop - 40);
+  }
+
+  async function run(startAt = 1) {
     const id = ++_runId;
-    const nodes = build();
-    steps.innerHTML = ""; cap.textContent = "…";
+    const w = waiters; waiters = []; w.forEach(r => r());
+    paused = false; autoPause = false; finished = false; active.clear(); setPlayUI();
+    const nodes = build(); let c = 0, fast = startAt > 1;
+    capt.textContent = "…"; setStep(0);
     const alive = () => { if (id !== _runId) throw "cancel"; };
-    const wait = async ms => { await new Promise(r => setTimeout(r, ms / speed)); alive(); };
+    const sleep = async ms => { let left = ms; while (left > 0) { await gate(); alive(); const t = Math.min(40, left); await new Promise(r => setTimeout(r, t)); left -= t; } alive(); };
+    const edgeLine = (a, b) => stage.querySelector(`line[data-k="${a}>${b}"], line[data-k="${b}>${a}"]`);
+    const arrive = nid => {
+      const n = nodes[nid]; n.classList.remove("recv"); void n.offsetWidth; n.classList.add("recv");
+      const r = document.createElement("span"); r.className = "ripple"; n.appendChild(r); setTimeout(() => r.remove(), 800);
+    };
     const api = {
-      wait,
-      say(t) { alive(); cap.textContent = t; steps.insertAdjacentHTML("beforeend", `<li>${t}</li>`); },
+      async wait(ms) { alive(); if (fast) return; await gate(); await sleep(ms / speed); },
+      say(t) {
+        alive(); c++; fast = c < startAt;
+        capt.textContent = t; const cap = capt.parentElement; cap.classList.remove("pop"); void cap.offsetWidth; cap.classList.add("pop");
+        setStep(c);
+        if (!fast && autoPause) { autoPause = false; paused = true; active.forEach(a => { try { a.pause(); } catch (e) {} }); setPlayUI(); }
+      },
       sub(nid, t) { nodes[nid].querySelector(".sub").textContent = t; },
-      badge(nid, t) { const b = nodes[nid].querySelector(".badge"); b.textContent = t; b.style.display = t === "" ? "none" : "block"; },
-      flash(nid, cls = "ok") { const n = nodes[nid]; n.classList.add(cls); setTimeout(() => n.classList.remove(cls), 900 / speed); },
+      badge(nid, t) { const b = nodes[nid].querySelector(".badge"); b.textContent = t; b.style.display = t === "" ? "none" : "block"; if (t !== "" && !fast) { b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); } },
+      flash(nid, cls = "ok") { if (fast) return; const n = nodes[nid]; n.classList.add(cls); setTimeout(() => n.classList.remove(cls), 900 / speed); },
       mark(nid, cls, on = true) { nodes[nid].classList.toggle(cls, on); },
       async send(a, b, o = {}) {
-        alive();
-        const p = center(nodes[a]), q = center(nodes[b]);
-        const dot = document.createElement("div");
-        dot.className = "pkt " + (o.cls || "");
-        dot.textContent = o.label || "";
-        stage.appendChild(dot);
-        const h = dot.offsetHeight / 2;
-        const anim = dot.animate(
-          [{ transform: `translate(${p.x}px,${p.y - h}px)` }, { transform: `translate(${q.x}px,${q.y - h}px)` }],
-          { duration: (o.dur || 900) / speed, easing: "ease-in-out", fill: "forwards" });
-        await anim.finished.catch(() => {});
-        if (!o.keep) dot.remove();
-        alive();
+        alive(); if (fast) return; await gate(); alive();
+        const p = center(nodes[a]), q = center(nodes[b]), line = edgeLine(a, b), dur = (o.dur || 900);
+        if (line) line.classList.add("live");
+        const mk = (cls, extra) => { const d = document.createElement("div"); d.className = "pkt " + (o.cls || "") + " " + cls; d.textContent = extra || ""; stage.appendChild(d); return d; };
+        const dot = mk("", o.label || ""), h = dot.offsetHeight / 2;
+        const frames = [{ transform: `translate(${p.x}px,${p.y - h}px)` }, { transform: `translate(${q.x}px,${q.y - h}px)` }];
+        const opts = { duration: dur / speed, easing: "cubic-bezier(.45,.05,.25,1)", fill: "forwards" };
+        const anims = [dot.animate(frames, opts)];
+        const ghosts = [0.35, 0.18].map((op, i) => { const g = mk("ghost"); g.style.opacity = op; g.style.setProperty("--w", dot.offsetWidth + "px");
+          anims.push(g.animate(frames, { ...opts, delay: (i + 1) * 70 / speed })); return g; });
+        anims.forEach(x => { active.add(x); if (paused) x.pause(); });
+        await anims[0].finished.catch(() => {});
+        anims.forEach(x => active.delete(x));
+        if (!o.keep) { dot.remove(); ghosts.forEach(g => g.remove()); } else ghosts.forEach(g => g.remove());
+        if (line) line.classList.remove("live");
+        arrive(b); alive();
       },
       async sendMany(list) { await Promise.all(list.map(x => api.send(...x))); }
     };
-    try { await def.scripts[current](api); cap.textContent += "  ✔ Done"; }
+    try { await def.scripts[current](api); finished = true; setPlayUI(); setStep(texts.length); capt.textContent += "   ✔ Done"; }
     catch (e) { if (e !== "cancel") console.error(e); }
   }
 
-  seg.onclick = e => { const n = e.target.dataset.n; if (!n) return; current = n;
-    seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.n === n)); run(); };
-  host.querySelector("#replay").onclick = run;
-  run();
+  async function load(name) {
+    current = name; texts = await outline(name);
+    stepsEl.innerHTML = texts.map((t, i) => `<li data-i="${i + 1}">${t}</li>`).join("");
+    scrub.max = Math.max(1, texts.length); run(1);
+  }
+
+  seg.onclick = e => { const n = e.target.dataset.n; if (!n) return; seg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.n === n)); load(n); };
+  $$("#spd").onclick = e => { const v = +e.target.dataset.v; if (!v) return; speed = v; $$("#spd").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.v === v)); active.forEach(a => { try { a.playbackRate = v; } catch (x) {} }); };
+  $$("#restart").onclick = () => run(1);
+  playBtn.onclick = () => { if (finished) run(1); else if (paused) resume(); else pause(); };
+  $$("#next").onclick = () => { if (finished) { run(1); return; } autoPause = true; resume(); };
+  scrub.onchange = () => run(+scrub.value || 1);
+  stepsEl.onclick = e => { const li = e.target.closest("li"); if (li) run(+li.dataset.i); };
+  load(current);
 }
 
 /* ---------------- animation definitions ---------------- */

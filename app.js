@@ -66,6 +66,7 @@ function viewLibrary(m, q = "") {
     <p class="muted">Pick a course, choose a path inside it, drill into each concept, watch it animate, then pass the daily quiz. Need another subject? Add it below.</p>
     <div class="row">${last ? `<a class="btn" href="#/c/${last.id}">Continue: ${last.icon} ${esc(last.title)}</a>` : ""}<a class="btn ghost" href="#/doubts">${open} open doubt${open === 1 ? "" : "s"}</a></div></div>
     <div class="stats"><div><b>🔥 ${streak()}</b><span>day streak</span></div><div><b>${COURSE_LIST.length}</b><span>courses</span></div></div></section>
+  ${planCard()}
   <div class="row"><input id="q" placeholder="🔎 Search courses…" value="${esc(q)}" style="max-width:340px"></div>
   <div class="grid courses">${list.map(c => `<a class="card path" href="#/c/${c.id}"><span class="big">${c.icon}</span><b>${esc(c.title)}</b>
       <span class="muted">${esc(c.desc)}</span><div class="bar"><i style="width:${courseProgress(c)}%"></i></div>
@@ -81,10 +82,7 @@ function viewLibrary(m, q = "") {
   <h2>💾 Backup</h2>
   <div class="card"><p class="muted">Everything lives in this browser. Download a backup of your progress, notes, bookmarks, doubts and custom courses, and restore it on any device.</p>
     <div class="row"><button class="btn sm" id="bk">⬇ Download backup (.json)</button><label class="btn ghost sm">Restore from backup<input type="file" id="rs" accept=".json,application/json" hidden></label></div></div>
-  <h2>Daily reminders</h2>
-  <div class="card"><div class="row"><label class="sw"><input type="checkbox" id="alOn" ${S.alarms.on ? "checked" : ""}> Remind me</label>
-    <input type="time" id="al1" value="${S.alarms.times[0]}"><input type="time" id="al2" value="${S.alarms.times[1]}"><button class="btn sm" id="alSave">Save</button></div>
-    <p class="muted small">Browser notifications fire only while this tab is open. Keep it pinned, or set the same times on your phone alarm.</p></div>`;
+  ${reminderCard()}`;
 
   $("#q").oninput = e => { viewLibrary(m, e.target.value); const i = $("#q"); i.focus(); i.setSelectionRange(99, 99); };
   const doImport = text => {
@@ -103,11 +101,7 @@ function viewLibrary(m, q = "") {
     if (!confirm("Delete this course?")) return;
     S.customCourses = S.customCourses.filter(x => String(x.id || x.title) !== b.dataset.key); save(); viewLibrary(m); });
   $("#bk").onclick = backupAll; $("#rs").onchange = e => { if (e.target.files[0]) restoreAll(e.target.files[0]); };
-  $("#alSave").onclick = async () => {
-    S.alarms = { on: $("#alOn").checked, times: [$("#al1").value, $("#al2").value] }; save();
-    if (S.alarms.on && "Notification" in window && Notification.permission === "default") await Notification.requestPermission();
-    toast("Reminders saved");
-  };
+  wireReminders(m); wirePlan(m);
 }
 
 /* ---------------- course home ---------------- */
@@ -174,7 +168,7 @@ function drill(pane, c, d, focusI) {
     };
     show();
     deeper.onclick = () => { card.dataset.lv = +card.dataset.lv + 1; show(); touch(); };
-    $(".got", card).onclick = () => { S.understood[uk(d, i)] = !S.understood[uk(d, i)]; touch(); viewDay($("#main"), c, d.n, "learn"); };
+    $(".got", card).onclick = () => { const was = dayDone(d); S.understood[uk(d, i)] = !S.understood[uk(d, i)]; if (S.understood[uk(d, i)]) bump(); touch(); viewDay($("#main"), c, d.n, "learn"); if (!was && dayDone(d)) { confetti(); toast("🎉 Day " + d.n + " complete!"); } };
     $(".star", card).onclick = e => { e.target.textContent = toggleBm(uk(d, i)) ? "★" : "☆"; };
     $(".notebtn", card).onclick = () => { const b = $(".notebox", card); b.hidden = !b.hidden; if (!b.hidden) $("textarea", b).focus(); };
     $(".notebox textarea", card).oninput = e => { S.cnotes[uk(d, i)] = e.target.value; save(); };
@@ -208,12 +202,12 @@ function startQuiz(pane, c, d) {
     const pct = Math.round((right / d.quiz.length) * 100), prev = S.quiz[qk(d)] || { best: 0, attempts: 0 };
     S.quiz[qk(d)] = { best: Math.max(prev.best, pct), attempts: prev.attempts + 1, last: pct };
     wrong.forEach(q => addDoubt(`Quiz: "${q.q}". I got this wrong. ${q.why}`, `${c.title} · Day ${d.n} quiz`, true));
-    touch();
+    bump(); touch(); if (pct >= 70) confetti();
     pane.innerHTML = `<div class="card result"><div class="score ${pct >= 70 ? "good" : "bad"}">${pct}%</div><h3>${pct >= 70 ? "Nice, you passed!" : "Almost. Review and retry."}</h3>
       <p class="muted">${right}/${d.quiz.length} correct${wrong.length ? ` · ${wrong.length} question${wrong.length > 1 ? "s" : ""} added to doubts` : ""}.</p>
       <div class="row"><button class="btn" id="rt">Retake</button><a class="btn ghost" href="#/c/${c.id}/day/${d.n}/learn">Review concepts</a>${wrong.length ? '<a class="btn ghost" href="#/doubts">See doubts</a>' : ""}</div></div>`;
     $("#rt").onclick = () => startQuiz(pane, c, d);
-    if (dayDone(d)) toast("🎉 Day " + d.n + " complete!");
+    if (dayDone(d)) { toast("🎉 Day " + d.n + " complete!"); setTimeout(confetti, 350); }
   }
 }
 
@@ -245,15 +239,9 @@ function viewDoubts(m, filter = "open") {
 /* ---------------- misc ---------------- */
 function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), 2200); }
 
-setInterval(() => {
-  if (!S.alarms.on) return;
-  const hm = new Date().toTimeString().slice(0, 5), k = today() + hm;
-  if (S.alarms.times.includes(hm) && !S.fired[k]) {
-    S.fired[k] = 1; save();
-    const msg = "Time for your PrepPulse session!";
-    if ("Notification" in window && Notification.permission === "granted") new Notification("PrepPulse", { body: msg }); else toast("⏰ " + msg);
-  }
-}, 20000);
+setInterval(() => { checkReminders(); updateBadge(); }, 20000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkReminders(); updateBadge(); } });
+setTimeout(() => { checkReminders(); updateBadge(); }, 800);
 
 /* ---------------- PWA: offline + install ---------------- */
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
