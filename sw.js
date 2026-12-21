@@ -1,6 +1,6 @@
 /* PrepPulse service worker: precache the app shell so it installs and works offline.
    Bump VERSION whenever you change any file, so installed copies pick up the update. */
-const VERSION = "preppulse-v1";
+const VERSION = "preppulse-v2";
 const SHELL = ["./", "index.html", "styles.css", "data.js", "courses.js", "anim.js", "anim_os.js", "builder.js", "notes.js",
   "export.js", "cards.js", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 
@@ -12,7 +12,8 @@ self.addEventListener("activate", e => {
 });
 self.addEventListener("fetch", e => {
   const req = e.request;
-  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/_vercel/")) return;
   /* stale-while-revalidate: instant from cache, refresh in the background */
   e.respondWith(caches.open(VERSION).then(async cache => {
     const hit = await cache.match(req, { ignoreSearch: true });
