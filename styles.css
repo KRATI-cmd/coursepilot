@@ -75,3 +75,6 @@ nav a{white-space:nowrap}header{flex-wrap:wrap;gap:6px}
 .fc-actions{justify-content:center}.btn small{display:block;font-weight:400;font-size:.7rem;opacity:.85}
 .rate{min-width:120px;text-align:center}.rate.again{background:var(--bad)}.rate.good{background:var(--acc)}.rate.easy{background:var(--ok)}
 .bar.wide{margin:10px auto;max-width:680px}
+
+#install{margin-right:10px}[hidden]{display:none!important}
+@media (display-mode:standalone){header{padding-top:max(12px,env(safe-area-inset-top))}}

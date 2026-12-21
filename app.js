@@ -255,4 +255,11 @@ setInterval(() => {
   }
 }, 20000);
 
+/* ---------------- PWA: offline + install ---------------- */
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("#install").hidden = false; });
+$("#install").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#install").hidden = true; };
+window.addEventListener("appinstalled", () => { $("#install").hidden = true; toast("Installed 🎉"); });
+
 go();

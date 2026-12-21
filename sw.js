@@ -1,0 +1,22 @@
+/* PrepPulse service worker: precache the app shell so it installs and works offline.
+   Bump VERSION whenever you change any file, so installed copies pick up the update. */
+const VERSION = "preppulse-v1";
+const SHELL = ["./", "index.html", "styles.css", "data.js", "courses.js", "anim.js", "anim_os.js", "builder.js", "notes.js",
+  "export.js", "cards.js", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
+
+self.addEventListener("install", e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener("fetch", e => {
+  const req = e.request;
+  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  /* stale-while-revalidate: instant from cache, refresh in the background */
+  e.respondWith(caches.open(VERSION).then(async cache => {
+    const hit = await cache.match(req, { ignoreSearch: true });
+    const net = fetch(req).then(res => { if (res && res.ok) cache.put(req, res.clone()); return res; }).catch(() => null);
+    return hit || (await net) || (req.mode === "navigate" ? cache.match("index.html") : Response.error());
+  }));
+});
