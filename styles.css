@@ -150,3 +150,10 @@ nav a{white-space:nowrap}header{flex-wrap:wrap;gap:6px}
 .sd{margin-left:4px;font-size:.75rem;font-weight:700}.sd.ok{color:var(--ok)}.sd.error{color:var(--bad)}.sd.syncing{display:inline-block;animation:spin 1s linear infinite}.sd.offline,.sd.idle{color:var(--mut)}
 @keyframes spin{to{transform:rotate(360deg)}}
 .setup li{margin:10px 0}.setup pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:.78rem;white-space:pre-wrap}
+
+body.locked nav a,body.locked #install{display:none}body.locked header{justify-content:center}
+.auth{min-height:calc(100vh - 140px);display:grid;place-items:center}.authcard{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 26px;box-shadow:0 20px 60px rgba(0,0,0,.28);text-align:center;animation:rise .5s cubic-bezier(.2,.8,.3,1) both}
+.authcard label{text-align:left}.authcard h1{margin:.1em 0}.authlogo{width:64px;height:64px;margin:0 auto 6px;border-radius:18px;background:linear-gradient(135deg,#6c8cff,#4553e0);display:grid;place-items:center;font-size:2rem;box-shadow:0 8px 24px rgba(76,100,240,.45)}
+.btn.wide{width:100%;margin-top:14px;padding:12px}.pw{position:relative}.pw input{padding-right:42px}.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:1.05rem;color:var(--mut)}
+.authcard.shake{animation:shake .45s}#amsg{min-height:1.2em}
+#who{margin-right:8px;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

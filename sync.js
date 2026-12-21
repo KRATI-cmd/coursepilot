@@ -131,7 +131,7 @@ async function syncNow() {
     }
     sy.status = "ok"; sy.last = Date.now();
     if (changed) syncRefreshView();
-  } catch (e) { sy.status = navigator.onLine ? "error" : "offline"; sy.msg = e.message || String(e); }
+  } catch (e) { sy.status = syncAuth ? (navigator.onLine ? "error" : "offline") : "off"; sy.msg = e.message || String(e); if (!syncAuth && typeof go === "function") go(); }
   finally { sy.busy = false; syncChip(); if (sy.again) { sy.again = false; syncSoon(); } }
 }
 function syncSoon() { if (!syncReady() || !syncAuth) return; clearTimeout(sy.timer); sy.timer = setTimeout(syncNow, 2500); }
@@ -146,6 +146,7 @@ function syncChip() {
 }
 function syncBoot() {
   syncChip(); if (!syncReady() || !syncAuth) return;
+  if (sy.booted) { syncNow(); return; } sy.booted = true;
   syncNow();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncNow(); });
   window.addEventListener("online", syncNow); window.addEventListener("focus", syncNow);

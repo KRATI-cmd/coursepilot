@@ -8,7 +8,7 @@ const S = Object.assign({ paths: {}, understood: {}, quiz: {}, doubts: [], cards
   S.understood = mig(S.understood); S.quiz = mig(S.quiz);
   if (S.path) { S.paths.sd = S.path; delete S.path; }
 })();
-const save = () => { syncStamp(); localStorage.setItem(KEY, JSON.stringify(S)); syncSoon(); };
+const save = () => { if (window.__noSave) return; syncStamp(); localStorage.setItem(KEY, JSON.stringify(S)); syncSoon(); };
 syncInit();
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -40,6 +40,8 @@ function streak() {
 function go() {
   COURSE_LIST = allCourses();
   document.onkeydown = null;
+  if (!authOk()) { document.body.classList.add("locked"); updateWho(); return viewLogin($("#main")); }
+  document.body.classList.remove("locked"); updateWho();
   const [, r, cid, x, n, tab, ci] = location.hash.split("/");
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === (["doubts", "saved", "notes", "sync"].includes(r) ? "#/" + r : "#/")));
   const m = $("#main"); window.scrollTo(0, 0);
@@ -251,6 +253,7 @@ syncBoot();
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 let installEvt = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("#install").hidden = false; });
+$("#who").onclick = authLogout;
 $("#install").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#install").hidden = true; };
 window.addEventListener("appinstalled", () => { $("#install").hidden = true; toast("Installed 🎉"); });
 
