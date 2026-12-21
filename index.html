@@ -15,7 +15,7 @@
 </head>
 <body>
 <header><a class="logo" href="#/">⚡ PrepPulse</a>
-  <nav><button id="install" class="btn sm" hidden>⬇ Install app</button><a href="#/">Library</a><a href="#/saved">⭐ Saved</a><a href="#/notes">📝 Notes</a><a href="#/doubts">Doubts</a></nav></header>
+  <nav><button id="install" class="btn sm" hidden>⬇ Install app</button><a href="#/">Library</a><a href="#/saved">⭐ Saved</a><a href="#/notes">📝 Notes</a><a href="#/doubts">Doubts</a><a href="#/sync">☁️ Sync<span id="syncdot" class="sd"></span></a></nav></header>
 <main id="main"></main>
 <div id="toast"></div>
 <!-- Vercel Speed Insights + Web Analytics (active only after you enable them in the Vercel dashboard; harmless elsewhere) -->
@@ -23,6 +23,8 @@
 <script defer src="/_vercel/speed-insights/script.js"></script>
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
 <script src="data.js"></script>
 <script src="courses.js"></script>
 <script src="anim.js"></script>

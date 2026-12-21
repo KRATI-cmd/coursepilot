@@ -146,3 +146,7 @@ nav a{white-space:nowrap}header{flex-wrap:wrap;gap:6px}
 .tchip{display:flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:3px 6px;background:var(--bg)}.tchip input{border:0;width:auto;padding:4px}
 .banner{border-left:4px solid var(--warn);background:color-mix(in srgb,var(--warn) 12%,var(--card));animation:rise .4s both}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.sd{margin-left:4px;font-size:.75rem;font-weight:700}.sd.ok{color:var(--ok)}.sd.error{color:var(--bad)}.sd.syncing{display:inline-block;animation:spin 1s linear infinite}.sd.offline,.sd.idle{color:var(--mut)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.setup li{margin:10px 0}.setup pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:.78rem;white-space:pre-wrap}

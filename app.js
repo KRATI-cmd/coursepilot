@@ -8,7 +8,8 @@ const S = Object.assign({ paths: {}, understood: {}, quiz: {}, doubts: [], cards
   S.understood = mig(S.understood); S.quiz = mig(S.quiz);
   if (S.path) { S.paths.sd = S.path; delete S.path; }
 })();
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const save = () => { syncStamp(); localStorage.setItem(KEY, JSON.stringify(S)); syncSoon(); };
+syncInit();
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const today = () => new Date().toISOString().slice(0, 10);
@@ -40,9 +41,10 @@ function go() {
   COURSE_LIST = allCourses();
   document.onkeydown = null;
   const [, r, cid, x, n, tab, ci] = location.hash.split("/");
-  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === (["doubts", "saved", "notes"].includes(r) ? "#/" + r : "#/")));
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === (["doubts", "saved", "notes", "sync"].includes(r) ? "#/" + r : "#/")));
   const m = $("#main"); window.scrollTo(0, 0);
   if (r === "doubts") return viewDoubts(m);
+  if (r === "sync") return viewSync(m);
   if (r === "cards") return viewCards(m, cid, x);
   if (r === "print") return viewPrint(m, cid, x);
   if (r === "saved") return viewSaved(m);
@@ -242,6 +244,8 @@ function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("s
 setInterval(() => { checkReminders(); updateBadge(); }, 20000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkReminders(); updateBadge(); } });
 setTimeout(() => { checkReminders(); updateBadge(); }, 800);
+
+syncBoot();
 
 /* ---------------- PWA: offline + install ---------------- */
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

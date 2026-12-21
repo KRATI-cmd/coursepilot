@@ -97,6 +97,6 @@ function restoreAll(file) {
     if (!o || typeof o !== "object" || !("understood" in o || "doubts" in o || "customCourses" in o)) { toast("This doesn't look like a PrepPulse backup"); return; }
     if (!confirm("Replace ALL current progress, notes, bookmarks and custom courses with this backup?")) return;
     Object.keys(S).forEach(k => delete S[k]); Object.assign(S, { paths: {}, understood: {}, quiz: {}, doubts: [], cards: {}, bookmarks: {}, cnotes: {}, notes: [], activity: {}, customCourses: [], last: null, alarms: { on: false, times: ["07:00", "15:00"] }, fired: {} }, o);
-    save(); toast("Backup restored"); location.hash = "#/"; go();
+    syncStampAll(); save(); toast("Backup restored"); location.hash = "#/"; go();
   });
 }
