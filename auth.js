@@ -66,7 +66,7 @@ function viewLogin(m, mode) {
     <label class="sw"><input type="checkbox" id="akeep" checked> Keep me signed in on this device</label>
     <button class="btn wide" id="agoBtn">${up ? "Create account" : "Log in"}</button><p id="amsg" class="warn small" role="alert"></p>
     <p class="small">${up ? `Already have an account? <a href="javascript:void 0" id="aswap">Log in</a>` : `${cloud || !hasLocal ? "New here?" : "Forgot your login? You can only reset it by clearing site data."} ${cloud || !hasLocal ? `<a href="javascript:void 0" id="aswap">Create account</a>` : ""}`}</p>
-    <p class="muted small">${cloud ? "☁️ Your account syncs your progress across devices." : "🔒 Local mode: this login protects the app on this device only. Set up cloud sync (see SYNC_SETUP.md) for real accounts and multi-device sync."}</p></div></div>`;
+    <p class="muted small">${cloud ? "☁️ Your account syncs your progress across devices." : "🔒 Everything works on this device without cloud sync, including doubts, the tutor, notes and quizzes. Cloud sync is optional and only needed to share progress between devices."}</p></div></div>`;
   const msg = t => { $("#amsg").textContent = t; };
   $("#eye").onclick = () => { const i = $("#apw"); i.type = i.type === "password" ? "text" : "password"; };
   const sw = $("#aswap"); if (sw) sw.onclick = () => viewLogin(m, up ? "in" : "up");

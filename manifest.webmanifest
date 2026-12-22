@@ -2,7 +2,7 @@
   "name": "PrepPulse: Interview Prep",
   "short_name": "PrepPulse",
   "description": "Courses, animations, quizzes, notes and flashcards for interview prep.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

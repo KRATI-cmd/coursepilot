@@ -137,7 +137,7 @@ function viewDay(m, c, n, tab, ci) {
   const idx = p.days.indexOf(n), prev = p.days[idx - 1], nxt = p.days[idx + 1], base = `#/c/${c.id}`;
   const tabs = [["learn", "1 · Learn (drill down)"], ["see", "2 · See it"], ...(hasQuiz(d) ? [["quiz", "3 · Daily quiz"]] : [])];
   m.innerHTML = `<div class="crumbs"><a href="#/">Library</a> › <a href="${base}">${esc(c.title)}</a> › Day ${d.n}</div>
-  <div class="dayhead"><div><span class="pill">${esc(d.phase)}</span><h1>Day ${d.n}: ${esc(d.title)} <button class="star" id="bmDay" title="Bookmark this day">${isBm(bmKey(d)) ? "★" : "☆"}</button></h1><div class="bar wide"><i style="width:${dayPct(d)}%"></i></div>
+  <div class="dayhead"><div><span class="pill">${esc(d.phase)}</span><h1>Day ${d.n}: ${esc(d.title)} <button class="star" id="bmDay" title="Bookmark this day">${isBm(bmKey(d)) ? "★" : "☆"}</button></h1>${abbrChips(d.title)}<div class="bar wide"><i style="width:${dayPct(d)}%"></i></div>
     <small class="muted">${understoodCount(d)}/${d.concepts.length} concepts understood · best quiz ${bestScore(d) == null ? "—" : bestScore(d) + "%"} ${dayDone(d) ? "· ✅ Day complete" : "· need all concepts + quiz ≥ 70% to complete"}</small></div></div>
   <div class="tabs">${tabs.map(t => `<a class="${t[0] === tab ? "on" : ""}" href="${base}/day/${n}/${t[0]}">${t[1]}</a>`).join("")}</div>
   <div id="pane"></div>
@@ -157,7 +157,7 @@ const LEVELS = [["real", "🌍 Real-life picture"], ["how", "⚙️ How it works
 function drill(pane, c, d, focusI) {
   pane.innerHTML = d.concepts.map((k, i) => {
     const ok = S.understood[uk(d, i)];
-    return `<div class="card concept ${ok ? "ok" : ""}" data-i="${i}" data-lv="0"><div class="chead"><span class="big">${k.icon}</span><h3>${esc(k.t)}</h3>${ok ? '<span class="pill ok">understood</span>' : ""}<button class="star" title="Bookmark">${isBm(uk(d, i)) ? "★" : "☆"}</button></div>
+    return `<div class="card concept ${ok ? "ok" : ""}" data-i="${i}" data-lv="0"><div class="chead"><span class="big">${k.icon}</span><h3>${esc(k.t)}</h3>${ok ? '<span class="pill ok">understood</span>' : ""}<button class="star" title="Bookmark">${isBm(uk(d, i)) ? "★" : "☆"}</button></div>${abbrChips(k.t)}
       <div class="layers"></div><div class="row"><button class="btn sm deeper">Go deeper ↓</button><button class="btn sm ghost got">${ok ? "Mark as not yet" : "Got it ✓"}</button><button class="btn sm ghost notebtn">📝 Note${(S.cnotes[uk(d, i)] || "").trim() ? " •" : ""}</button><button class="btn sm ghost doubt">❓ I have a doubt</button>${gLink(gConcept(c, k.t))}</div>
       <div class="notebox" ${(S.cnotes[uk(d, i)] || "").trim() ? "" : "hidden"}><textarea rows="3" placeholder="Your note on this concept (autosaves)…">${esc(S.cnotes[uk(d, i)] || "")}</textarea></div>
       <div class="doubtbox" hidden><textarea rows="2" placeholder="What is unclear?"></textarea><button class="btn sm savedoubt">Save to doubts</button><button class="btn sm askdoubt">🤖 Ask tutor now</button></div><div class="chatslot" hidden></div></div>`;
@@ -166,7 +166,7 @@ function drill(pane, c, d, focusI) {
     const i = +card.dataset.i, k = d.concepts[i], layers = $(".layers", card), deeper = $(".deeper", card);
     const show = () => {
       const lv = +card.dataset.lv, avail = LEVELS.filter(([key]) => k[key]);
-      layers.innerHTML = avail.slice(0, lv + 1).map(([key, label]) => `<div class="layer"><small>${label}</small><p>${esc(k[key])}</p></div>`).join("");
+      layers.innerHTML = avail.slice(0, lv + 1).map(([key, label]) => `<div class="layer"><small>${label}</small><p>${termify(k[key], c, k)}</p></div>`).join("");
       deeper.style.display = lv >= avail.length - 1 ? "none" : "";
       if (avail.length) deeper.textContent = "Go deeper ↓ (" + avail[Math.min(lv + 1, avail.length - 1)][1] + ")";
     };
@@ -257,7 +257,24 @@ setTimeout(() => { checkReminders(); updateBadge(); }, 800);
 syncBoot();
 
 /* ---------------- PWA: offline + install ---------------- */
-if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load", () => {
+  const hadController = !!navigator.serviceWorker.controller;   /* false on the very first install: nothing to refresh then */
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    /* look for a new version whenever the app comes back to the screen, and every 20 minutes while open */
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+    setInterval(check, 20 * 60 * 1000);
+  }).catch(() => {});
+  let handled = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || handled) return; handled = true;
+    const el = document.activeElement, typing = el && /^(TEXTAREA|INPUT)$/.test(el.tagName) && el.value;
+    const busy = typing || /\/quiz|^#\/cards|^#\/build/.test(location.hash);   /* don't wipe a quiz, flashcard run or half-typed text */
+    if (!busy) { toast("Updated to the latest version ✨"); setTimeout(() => location.reload(), 700); return; }
+    const bar = document.createElement("div"); bar.id = "updbar"; bar.innerHTML = '<span>✨ A new version is ready.</span><button class="btn sm" id="updgo">Refresh now</button><button class="btn sm ghost" id="updlater">Later</button>';
+    document.body.appendChild(bar); $("#updgo").onclick = () => location.reload(); $("#updlater").onclick = () => bar.remove();
+  });
+});
 let installEvt = null;
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("#install").hidden = false; });
 $("#who").onclick = authLogout;

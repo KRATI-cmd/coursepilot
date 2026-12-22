@@ -49,7 +49,7 @@ async function pushNotify(title, body, tag = "preppulse") {
   try {
     if ("Notification" in window && Notification.permission === "granted") {
       const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
-      const opt = { body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag, renotify: true, vibrate: [80, 40, 80], data: { url: "./index.html#/" } };
+      const opt = { body, icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag, renotify: true, vibrate: [80, 40, 80], data: { url: "./#/" } };
       if (reg && reg.showNotification) { await reg.showNotification(title, opt); return true; }
       new Notification(title, opt); return true;
     }

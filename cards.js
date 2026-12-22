@@ -86,10 +86,10 @@ function viewCards(m, cid, dayArg) {
     let q = o.shuffle ? shuffle(deck0) : deck0.slice(), idx = 0, flipped = false, cur = null;
     const total = deck0.length, missed = new Set(), done = new Set(); let again = 0;
     const faceFront = x => x.type === "c"
-      ? `<div class="fc-ico">${x.k.icon}</div><h2>${esc(x.k.t)}</h2>${x.k.ask ? `<p class="muted">🎤 ${esc(x.k.ask)}</p>` : ""}<small class="muted">${esc(x.c.title)} · Day ${x.d.n}</small>`
+      ? `<div class="fc-ico">${x.k.icon}</div><h2>${esc(x.k.t)}</h2>${abbrChips(x.k.t)}${x.k.ask ? `<p class="muted">🎤 ${esc(x.k.ask)}</p>` : ""}<small class="muted">${esc(x.c.title)} · Day ${x.d.n}</small>`
       : `<small class="muted">Quiz · Day ${x.d.n}: ${esc(x.d.title)}</small><h2>${esc(x.q.q)}</h2>`;
     const faceBack = x => x.type === "c"
-      ? `<h3>${x.k.icon} ${esc(x.k.t)}</h3>${[["real", "🌍 Real-life"], ["how", "⚙️ How it works"], ["trade", "⚖️ Tradeoffs"]].filter(([k]) => x.k[k]).map(([k, l]) => `<div class="layer"><small>${l}</small><p>${esc(x.k[k])}</p></div>`).join("")}${(S.cnotes[x.key] || "").trim() ? `<p class="notepreview">📝 ${esc(S.cnotes[x.key])}</p>` : ""}<div class="row">${gLink(gConcept(x.c, x.k.t))}</div>`
+      ? `<h3>${x.k.icon} ${esc(x.k.t)}</h3>${abbrChips(x.k.t)}${[["real", "🌍 Real-life"], ["how", "⚙️ How it works"], ["trade", "⚖️ Tradeoffs"]].filter(([k]) => x.k[k]).map(([k, l]) => `<div class="layer"><small>${l}</small><p>${termify(x.k[k], x.c, x.k)}</p></div>`).join("")}${(S.cnotes[x.key] || "").trim() ? `<p class="notepreview">📝 ${esc(S.cnotes[x.key])}</p>` : ""}<div class="row">${gLink(gConcept(x.c, x.k.t))}</div>`
       : `<h3>${esc(x.q.q)}</h3><div class="fb good"><b>✔ ${esc(x.q.opts[x.q.a])}</b><p>${esc(x.q.why)}</p></div><div class="row">${gLink(`${x.c.title} ${x.q.q}`)}</div>`;
     const modeFor = x => o.mode === "type" ? "type" : o.mode === "mc" ? (x.type === "q" ? "mc" : (conceptChoices(x) ? "mc" : "flip")) : "flip";
     const refText = x => x.type === "c" ? (x.k.how || x.k.real) : `${x.q.opts[x.q.a]} ${x.q.opts[x.q.a]} ${x.q.why}`;   /* analogy words (real-life) are not required in a technical answer */
@@ -122,8 +122,8 @@ function viewCards(m, cid, dayArg) {
       m.innerHTML = `<div class="row between noprint"><a href="javascript:void 0" id="exit">← Exit</a><small class="muted">${done.size} of ${total} done · ${q.length - idx} left in queue · ${mode === "type" ? "⌨️ typing" : mode === "mc" ? "🔘 choice" : "🔁 flip"}</small></div>
         <div class="bar wide"><i style="width:${pct}%"></i></div>
         <div class="fc" id="fc"><div class="fc-face">${x.type === "c" && mode === "mc" ? `<div class="fc-ico">${x.k.icon}</div>` : ""}${mode === "mc" && x.type === "c" ? "" : faceFront(x)}${mode === "mc" && x.type === "c" ? `<small class="muted">${esc(x.c.title)} · Day ${x.d.n}</small>` : ""}${body}</div></div>
-        <div class="row fc-actions" id="act">${act}${x.type === "c" ? `<button class="star" id="fcstar" title="Bookmark">${isBm(x.key) ? "★" : "☆"}</button>` : ""}</div>
-        <div class="row between fcnav noprint"><button class="btn sm ghost" id="prevc" ${idx === 0 ? "disabled" : ""}>← Previous <small class="kbhint">(←)</small></button><button class="btn sm ghost" id="skipc">Skip, don't rate → <small class="kbhint">(→)</small></button></div>`;
+        <div class="fcbar"><div class="row fc-actions" id="act">${act}${x.type === "c" ? `<button class="star" id="fcstar" title="Bookmark">${isBm(x.key) ? "★" : "☆"}</button>` : ""}</div>
+        <div class="row between fcnav noprint"><button class="btn sm ghost" id="prevc" ${idx === 0 ? "disabled" : ""}>← Previous <small class="kbhint">(←)</small></button><button class="btn sm ghost" id="skipc">Skip, don't rate → <small class="kbhint">(→)</small></button></div></div>`;
       $("#exit").onclick = setup; $("#prevc").onclick = goPrev; $("#skipc").onclick = goSkip;
       /* phone: swipe the card right = previous, left = skip (mostly-horizontal, long enough; ignored while typing) */
       let t0 = null; const fcEl = $("#fc");

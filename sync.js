@@ -167,7 +167,7 @@ create policy "update own data" on public.user_data for update using (auth.uid()
 function viewSync(m) {
   const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 10 ? "just now" : s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago"; };
   if (!syncReady()) {
-    m.innerHTML = `<h1>☁️ Sync across devices</h1><div class="card"><p>Cloud sync isn't set up yet. It takes about 5 minutes, once, and is free.</p>
+    m.innerHTML = `<h1>☁️ Sync across devices</h1><div class="card"><p><b>Optional.</b> You don't need this to use PrepPulse: doubts, the tutor, quizzes, notes and flashcards all work on this device already. Set up cloud sync only if you want the same progress on your phone and PC (about 5 minutes, free).</p>
       <ol class="setup"><li>Create a free project at <b>supabase.com</b>.</li>
       <li>Open <b>SQL Editor</b>, paste this, and click <b>Run</b>: <pre id="sql">${esc(SYNC_SQL)}</pre><button class="btn sm ghost" id="cpsql">Copy SQL</button></li>
       <li>Optional: <b>Authentication → Providers → Email</b> → turn off <b>Confirm email</b> so sign-up works instantly.</li>

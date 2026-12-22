@@ -225,3 +225,31 @@ body.locked header nav{display:none}
 .plan a,.plancard a{text-decoration:none}.plan a:hover,.plancard a:hover{text-decoration:underline}
 .fcnav{max-width:680px;margin:6px auto 0}.fcnav .btn:disabled{opacity:.4;cursor:default}
 @media(hover:none),(max-width:640px){.kbhint{display:none}}
+
+/* chatbot follow-up chips + tappable terms */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
+.chip{background:color-mix(in srgb,var(--acc) 10%,transparent);color:var(--acc);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);border-radius:99px;padding:5px 11px;font:inherit;font-size:.84rem;cursor:pointer;text-align:left}
+.chip:hover{background:color-mix(in srgb,var(--acc) 20%,transparent)}
+.term{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline dotted var(--acc);text-decoration-thickness:2px;text-underline-offset:3px}
+.term:hover,.term.on{color:var(--acc)}
+.termpop{background:color-mix(in srgb,var(--acc) 7%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);border-radius:10px;padding:10px 12px;margin:6px 0 4px;font-size:.92rem;animation:rise .2s both}
+.termpop p{margin:.2em 0}.termpop .row{margin-top:6px}
+
+/* acronym / short-form chips under headings */
+.abbrs{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.abbr{font-size:.78rem;color:var(--mut);background:color-mix(in srgb,var(--acc) 8%,transparent);border:1px solid color-mix(in srgb,var(--acc) 25%,transparent);border-radius:99px;padding:2px 10px;overflow-wrap:anywhere}
+.abbr b{color:var(--acc);letter-spacing:.02em}
+.fc-face .abbrs{justify-content:center}
+.dayhead .abbrs{margin-top:4px}
+
+/* flashcards on phones: answer / rating / previous / skip stay pinned above the tab bar */
+@media(max-width:640px){
+  .fcbar{position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));z-index:6;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:6px 0 4px;margin:0 -2px;border-top:1px solid var(--line)}
+  .fcbar .row{margin-top:6px;justify-content:center}
+  .fc-face{min-height:180px;padding:20px 16px}
+  .fc{margin:10px auto}
+}
+
+/* "new version ready" bar */
+#updbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:40;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:var(--card);border:1px solid var(--acc);border-radius:14px;padding:10px 14px;box-shadow:0 12px 30px -12px rgba(0,0,0,.5);max-width:92vw}
+@media(min-width:641px){#updbar{bottom:24px}}
