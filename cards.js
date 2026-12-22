@@ -98,6 +98,7 @@ function viewCards(m, cid, dayArg) {
       document.onkeydown = e => {
         if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
         if (e.key === "Escape") return setup();
+        if (e.key === "ArrowLeft") return goPrev(); if (e.key === "ArrowRight") return goSkip();
         if (!flipped) {
           if (cur.mode === "flip" && (e.key === " " || e.key === "Enter")) { e.preventDefault(); revealFlip(); }
           else if (cur.mode === "mc" && /^[1-4]$/.test(e.key) && cur.opts[+e.key - 1] !== undefined) choose(+e.key - 1);
@@ -121,8 +122,14 @@ function viewCards(m, cid, dayArg) {
       m.innerHTML = `<div class="row between noprint"><a href="javascript:void 0" id="exit">← Exit</a><small class="muted">${done.size} of ${total} done · ${q.length - idx} left in queue · ${mode === "type" ? "⌨️ typing" : mode === "mc" ? "🔘 choice" : "🔁 flip"}</small></div>
         <div class="bar wide"><i style="width:${pct}%"></i></div>
         <div class="fc" id="fc"><div class="fc-face">${x.type === "c" && mode === "mc" ? `<div class="fc-ico">${x.k.icon}</div>` : ""}${mode === "mc" && x.type === "c" ? "" : faceFront(x)}${mode === "mc" && x.type === "c" ? `<small class="muted">${esc(x.c.title)} · Day ${x.d.n}</small>` : ""}${body}</div></div>
-        <div class="row fc-actions" id="act">${act}${x.type === "c" ? `<button class="star" id="fcstar" title="Bookmark">${isBm(x.key) ? "★" : "☆"}</button>` : ""}</div>`;
-      $("#exit").onclick = setup;
+        <div class="row fc-actions" id="act">${act}${x.type === "c" ? `<button class="star" id="fcstar" title="Bookmark">${isBm(x.key) ? "★" : "☆"}</button>` : ""}</div>
+        <div class="row between fcnav noprint"><button class="btn sm ghost" id="prevc" ${idx === 0 ? "disabled" : ""}>← Previous <small class="kbhint">(←)</small></button><button class="btn sm ghost" id="skipc">Skip, don't rate → <small class="kbhint">(→)</small></button></div>`;
+      $("#exit").onclick = setup; $("#prevc").onclick = goPrev; $("#skipc").onclick = goSkip;
+      /* phone: swipe the card right = previous, left = skip (mostly-horizontal, long enough; ignored while typing) */
+      let t0 = null; const fcEl = $("#fc");
+      fcEl.ontouchstart = e => { const t = e.changedTouches[0]; t0 = { x: t.clientX, y: t.clientY }; };
+      fcEl.ontouchend = e => { if (!t0 || e.target.closest("textarea,input")) return; const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y; t0 = null;
+        if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) dx > 0 ? goPrev() : goSkip(); };
       if (x.type === "c") $("#fcstar").onclick = e => { e.target.textContent = toggleBm(x.key) ? "★" : "☆"; };
       if (mode === "flip") $("#flip").onclick = revealFlip;
       if (mode === "type") {
@@ -132,6 +139,8 @@ function viewCards(m, cid, dayArg) {
       }
       if (mode === "mc") m.querySelectorAll(".fcopts .opt").forEach(bn => bn.onclick = () => choose(+bn.dataset.i));
     }
+    function goPrev() { if (idx > 0) { idx--; show(); } }
+    function goSkip() { idx++; show(); }
     function rateRow(suggest) {
       const x = q[idx], b = boxOf(x.key);
       $("#act").innerHTML = ["again", "good", "easy"].map((r, i) => `<button class="btn rate ${r} ${suggest === r ? "sug" : ""}" data-r="${r}">${r[0].toUpperCase() + r.slice(1)}<small>${suggest === r ? "suggested · " : ""}${ivLabel(b, r)} (${i + 1})</small></button>`).join("");

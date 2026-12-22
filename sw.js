@@ -1,6 +1,6 @@
 /* PrepPulse service worker: precache the app shell so it installs and works offline.
    Bump VERSION whenever you change any file, so installed copies pick up the update. */
-const VERSION = "preppulse-v7";
+const VERSION = "preppulse-v8";
 const SHELL = ["./", "index.html", "styles.css", "data.js", "courses.js", "anim.js", "anim_os.js", "builder.js", "notes.js",
   "export.js", "fx.js", "reminders.js", "config.js", "sync.js", "auth.js", "tutor.js", "refs.js", "cards.js", "app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 
